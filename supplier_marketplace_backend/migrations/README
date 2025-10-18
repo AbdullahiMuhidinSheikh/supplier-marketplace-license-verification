@@ -1,0 +1,127 @@
+# Backend Setup and API Workflow
+
+This document outlines the steps to set up the Flask backend, run the database, and test the API end-to-end.
+
+## Prerequisites
+
+*   Python 3.9+
+*   pip (Python package installer)
+*   Docker (for PostgreSQL database)
+*   `curl` (or a similar tool like Postman/Insomnia for API testing)
+
+## Setup Instructions
+
+1.  **Clone the Repository:**
+    ```bash
+    git clone <repository_url>
+    cd supplier_marketplace_backend
+    ```
+
+2.  **Create and Activate a Virtual Environment:**
+    ```bash
+    python -m venv .venv
+    # On Windows:
+    .venv\Scripts\activate
+    # On macOS/Linux:
+    source .venv/bin/activate
+    ```
+
+3.  **Install Dependencies:**
+    ```bash
+    pip install -r requirements.txt
+    ```
+
+4.  **Configure Environment Variables:**
+    Create a `.env` file in the `supplier_marketplace_backend` directory with the following content. Replace placeholders with your desired values.
+
+    ```
+    FLASK_ENV=development
+    SECRET_KEY=your_flask_secret_key_here # Generate a strong, random key
+    DATABASE_URL=postgresql+psycopg://sm_user:sm_password@localhost:5432/supplier_marketplace
+    UPLOAD_FOLDER=uploads/licenses
+    MAX_CONTENT_LENGTH=16777216
+
+    # Admin Credentials
+    ADMIN_EMAIL=admin@example.com
+    ADMIN_PASSWORD=adminpassword
+    JWT_SECRET_KEY=your_jwt_secret_key_here # Generate a strong, random key
+    ```
+    *   **Note**: Ensure `SECRET_KEY` and `JWT_SECRET_KEY` are strong and unique.
+
+5.  **Start Dockerized PostgreSQL Database:**
+    Navigate to the root of the project (where `docker-compose.yml` is located) and run:
+    ```bash
+    docker-compose up -d
+    ```
+    This will start a PostgreSQL container in the background.
+
+6.  **Initialize and Apply Database Migrations:**
+    Ensure your virtual environment is active and you are in the `supplier_marketplace_backend` directory.
+    ```bash
+    python -m flask --app wsgi db init
+    python -m flask --app wsgi db migrate -m "initial migration"
+    python -m flask --app wsgi db upgrade
+    ```
+    *   **Note**: If you've already run `db init` and `db migrate` previously, you might only need `db upgrade`.
+
+7.  **Run the Flask API:**
+    ```bash
+    python -m flask --app wsgi run
+    ```
+    The API will be running on `http://127.0.0.1:5000`. Keep this terminal open.
+
+## API Workflow: End-to-End Testing with `curl`
+
+Open a new terminal (ensure your virtual environment is active) and use the following `curl` commands to test the API. Replace `<YOUR_JWT_TOKEN>` and `<SUPPLIER_ID>` with the actual values obtained from previous steps.
+
+**A. Admin Login and Get JWT Token**
+```bash
+curl -X POST -H "Content-Type: application/json" -d "{\"email\": \"admin@example.com\", \"password\": \"adminpassword\"}" http://localhost:5000/api/admin/login
+```
+*   **Copy the `access_token` from the response.**
+
+**B. Register a Supplier**
+```bash
+curl -X POST -H "Content-Type: application/json" -d "{\"company_name\": \"Test Supplier\", \"email\": \"test@example.com\", \"address\": \"123 Test St\", \"phone\": \"555-1234\"}" http://localhost:5000/api/suppliers/register
+```
+*   **Copy the `id` of the registered supplier.**
+
+**C. Upload License for the Supplier**
+*   **Using a URL (recommended for quick testing):**
+    ```bash
+    curl -X POST -H "Content-Type: application/json" -d "{\"license_url\": \"http://example.com/license.pdf\"}" http://localhost:5000/api/suppliers/<SUPPLIER_ID>/upload_license
+    ```
+*   **Using a local file (requires a file named `license.pdf` in the current directory):**
+    ```bash
+    curl -X POST -F "license=@license.pdf" http://localhost:5000/api/suppliers/<SUPPLIER_ID>/upload_license
+    ```
+
+**D. List Pending Suppliers (Admin Endpoint)**
+```bash
+curl -X GET -H "Authorization: Bearer <YOUR_JWT_TOKEN>" http://localhost:5000/api/admin/suppliers/pending
+```
+
+**E. Reject a Supplier (Admin Endpoint)**
+```bash
+curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer <YOUR_JWT_TOKEN>" -d "{\"reason\": \"Incomplete documentation\"}" http://localhost:5000/api/admin/suppliers/<SUPPLIER_ID>/reject
+```
+
+**F. Get Supplier Details (Verify Rejection)**
+```bash
+curl -X GET http://localhost:5000/api/suppliers/<SUPPLIER_ID>
+```
+
+**G. Approve a Supplier (Admin Endpoint)**
+```bash
+curl -X POST -H "Authorization: Bearer <YOUR_JWT_TOKEN>" http://localhost:5000/api/admin/suppliers/<SUPPLIER_ID>/approve
+```
+
+**H. Add a Product for the Approved Supplier**
+```bash
+curl -X POST -H "Content-Type: application/json" -d "{\"title\": \"Test Product\", \"description\": \"A product from the test supplier\", \"price\": 9.99}" http://localhost:5000/api/suppliers/<SUPPLIER_ID>/products
+```
+
+**I. List Products**
+```bash
+curl http://localhost:5000/api/products
+```
