@@ -1,192 +1,226 @@
-# Supplier Marketplace & License Verification System (Backend)
+# Supplier Marketplace & License Verification System
 
-This README covers backend setup from virtual environment, Dockerized PostgreSQL, migrations, to running the Flask API on Windows.
+**Team:** Abdullahi Muhidin Sheikh & Sofia Wanjiku
 
-## Prerequisites
-- Docker Desktop
-- Python 3.10+ installed and available as `python` or `py`
-- Command Prompt (CMD) or PowerShell
+A full-stack supplier marketplace application where suppliers upload licenses for verification before posting medical products. Includes a Flask + PostgreSQL backend and HTML/CSS/JS frontend.
 
-## 1) Create and Activate Virtual Environment
-From the backend folder:
+---
+
+## Features
+
+### Core
+- **Supplier Registration & Login** — suppliers register with company name/email and manage their accounts
+- **License Upload & Verification** — suppliers upload licenses (PDF/PNG/JPG); admin reviews and approves/rejects
+- **Product Management** — verified suppliers can list medical consumables with title, description, price, stock, category, and image
+- **Product Marketplace** — public page showing only verified suppliers' products
+- **Admin Dashboard (CMO)** — view pending suppliers, approve/reject licenses with mock email notifications
+
+### Bonus
+- **Search & Filter** — search products by keyword; filter by category and price range
+- **Mock Email Notification** — console-logged email on supplier approval
+
+---
+
+## Tech Stack
+
+| Layer    | Technology                     |
+|----------|-------------------------------|
+| Backend  | Flask, Flask-SQLAlchemy, Flask-Migrate, Flask-JWT-Extended |
+| Database | PostgreSQL 16 (Dockerized)     |
+| Frontend | HTML5, CSS3, Vanilla JavaScript |
+| Auth     | JWT (admin), localStorage-based sessions (supplier) |
+
+---
+
+## Project Structure
 
 ```
-cd c:\Data\Full Stack\Project Supplier Marketplace & License Verification System\supplier_marketplace_backend
+supplier_marketplace_backend/
+├── app/
+│   ├── __init__.py          # Flask app factory
+│   ├── config.py            # Configuration
+│   ├── models.py            # Supplier & Product models
+│   ├── routes.py            # API routes
+│   ├── static/css/style.css # Shared stylesheet
+│   └── templates/
+│       ├── index.html       # Marketplace page
+│       ├── supplier.html    # Supplier dashboard
+│       └── admin.html       # Admin dashboard
+├── migrations/              # Alembic DB migrations
+├── uploads/                 # Uploaded license files
+├── docker-compose.yml       # PostgreSQL container
+├── requirements.txt         # Python dependencies
+├── wsgi.py                  # WSGI entry point
+└── README.md
 ```
 
-Create venv (use whichever command works on your machine):
+---
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|--------|---------|-------------|
+| `POST` | `/api/suppliers/register` | Register a new supplier |
+| `POST` | `/api/suppliers/login` | Supplier login (lookup by email) |
+| `GET`  | `/api/suppliers/<id>` | Get supplier details |
+| `POST` | `/api/suppliers/<id>/upload_license` | Upload license file or URL |
+| `GET`  | `/api/suppliers/<id>/products` | List supplier's products |
+| `POST` | `/api/suppliers/<id>/products` | Add product (verified only) |
+| `GET`  | `/api/products` | List marketplace products (filters: `q`, `category`, `min_price`, `max_price`) |
+| `POST` | `/api/admin/login` | Admin JWT login |
+| `GET`  | `/api/admin/suppliers/pending` | List pending suppliers (admin) |
+| `GET`  | `/api/admin/suppliers` | List all suppliers (admin) |
+| `POST` | `/api/admin/suppliers/<id>/approve` | Approve supplier (admin) |
+| `POST` | `/api/admin/suppliers/<id>/reject` | Reject supplier (admin) |
+
+---
+
+## Frontend Pages
+
+| URL | Page | Description |
+|-----|------|-------------|
+| `/` | Marketplace | Browse verified products with search/filter |
+| `/supplier` | Supplier Portal | Register, upload license, add products |
+| `/admin` | Admin Panel | Login, review pending suppliers, approve/reject |
+
+---
+
+## Setup & Installation
+
+### Prerequisites
+- **Docker Desktop** (for PostgreSQL)
+- **Python 3.10+**
+
+### 1. Navigate to Project
+
+```bash
+cd supplier_marketplace_backend
 ```
+
+### 2. Create Virtual Environment
+
+```bash
 python -m venv .venv
 ```
-Or:
-```
-py -3 -m venv .venv
-```
 
-Activate venv:
-- CMD:
-```
-.venv\Scripts\activate.bat
-```
-- PowerShell:
-```
+Activate (PowerShell):
+```powershell
 .\.venv\Scripts\Activate.ps1
 ```
 
-Upgrade pip (recommended):
-```
-python -m pip install --upgrade pip
+Activate (CMD):
+```cmd
+.venv\Scripts\activate.bat
 ```
 
-Install dependencies:
-```
+### 3. Install Dependencies
+
+```bash
 pip install -r requirements.txt
 ```
 
-## 2) Configure Environment Variables
-Edit `.env` in the backend folder if needed:
-```
-FLASK_ENV=development
-SECRET_KEY=<generate-with-python-secrets>
+### 4. Configure Environment
+
+Create a `.env` file (optional — defaults are provided):
+
+```env
+SECRET_KEY=your-secret-key-here
 DATABASE_URL=postgresql+psycopg://sm_user:sm_password@localhost:5432/supplier_marketplace
-UPLOAD_FOLDER=uploads/licenses
-MAX_CONTENT_LENGTH=16777216
-JWT_SECRET_KEY=<optional, defaults to SECRET_KEY>
-ADMIN_EMAIL=<set-your-admin-email>
-ADMIN_PASSWORD=<set-a-strong-admin-password>
-```
-Generate a strong secret key (once Python is installed):
-```
-python -c "import secrets; print(secrets.token_urlsafe(32))"
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=admin123
 ```
 
-## 3) Start Dockerized PostgreSQL
-From the backend folder:
-```
+### 5. Start PostgreSQL
+
+```bash
 docker compose up -d
 ```
-Check status:
-```
-docker compose ps
-```
-(Optional) View logs:
-```
-docker compose logs db --tail 50
-```
 
-## 4) Initialize and Apply Database Migrations
-Ensure venv is active.
+### 6. Run Database Migrations
 
-Initialize (only once, creates migrations folder):
-```
-python -m flask --app wsgi db init
-```
-Create migration:
-```
-python -m flask --app wsgi db migrate -m "initial tables"
-```
-Apply migration:
-```
+```bash
 python -m flask --app wsgi db upgrade
 ```
 
-If you pulled changes adding admin rejection support, add the new field:
-```
-python -m flask --app wsgi db migrate -m "add rejection_reason to suppliers"
-python -m flask --app wsgi db upgrade
-```
+### 7. Start the Server
 
-## 5) Run the Backend
-Start the development server:
-```
+```bash
 python -m flask --app wsgi run
 ```
-The API is available at:
-```
-http://localhost:5000
-```
 
-## 6) Admin Auth (JWT)
-Login to get a JWT access token:
-```
-curl -X POST -H "Content-Type: application/json" -d "{\"email\":\"<ADMIN_EMAIL>\",\"password\":\"<ADMIN_PASSWORD>\"}" http://localhost:5000/api/admin/login
-```
-Use the token in `Authorization: Bearer` for admin endpoints:
-```
-set TOKEN=<paste_token_here>
-curl -H "Authorization: Bearer %TOKEN%" http://localhost:5000/api/admin/suppliers/pending
-```
+The application is now running at **http://localhost:5000**
 
-## 7) Workflow: Upload License → Approve → Add Product (CMD-friendly)
-Upload license (choose ONE method):
-- File upload (allowed: pdf, png, jpg, jpeg):
-```
-curl -X POST -F "license=@C:/path/to/license.pdf" http://localhost:5000/api/suppliers/1/upload_license
-```
-- URL upload (no local file required):
-```
-curl -X POST -H "Content-Type: application/json" -d "{\"license_url\":\"https://example.com/acme-license.pdf\"}" http://localhost:5000/api/suppliers/1/upload_license
-```
+---
 
-Approve supplier (admin only, token required):
-```
-set TOKEN=<paste_token_here>
-curl -X POST -H "Authorization: Bearer %TOKEN%" http://localhost:5000/api/admin/suppliers/1/approve
-```
-*   **Note**: A mock approval email will be logged to the console upon successful approval.
+## Usage Walkthrough
 
-Reject supplier (admin only, token required):
-```
-set TOKEN=<paste_token_here>
-curl -X POST -H "Content-Type: application/json" -H "Authorization: Bearer %TOKEN%" -d "{\"reason\":\"License invalid or expired\"}" http://localhost:5000/api/admin/suppliers/1/reject
-```
+### 1. Register as a Supplier
+- Go to **http://localhost:5000/supplier**
+- Fill in company name and email → Register
 
-List pending suppliers (admin only):
-```
-set TOKEN=<paste_token_here>
-curl -H "Authorization: Bearer %TOKEN%" http://localhost:5000/api/admin/suppliers/pending
-```
+### 2. Upload License
+- On the supplier dashboard, upload a license file (PDF/PNG/JPG) or provide a URL
+- Status changes to "Pending Review"
 
-Add product (only when supplier is verified):
-```
-curl -X POST -H "Content-Type: application/json" -d "{\"title\":\"Sterile Syringe\",\"description\":\"Single-use, 5ml\",\"price\":12.50,\"stock\":100,\"image_url\":\"https://example.com/syringe.jpg\"}" http://localhost:5000/api/suppliers/1/products
-```
+### 3. Admin Approves License
+- Go to **http://localhost:5000/admin**
+- Login with admin credentials (default: `admin@example.com` / `admin123`)
+- View pending suppliers → Approve or Reject with reason
+- Mock email notification is logged to the server console
 
-List products:
-```
-curl http://localhost:5000/api/products
-```
+### 4. Add Products
+- Once approved, the supplier dashboard shows the "Add Product" form
+- Fill in product details (title, price, stock, category, image URL)
 
-**J. Test Product Search and Filter Functionality**
+### 5. Browse Marketplace
+- Go to **http://localhost:5000**
+- Browse all products from verified suppliers
+- Use search bar, category filter, and price range to find products
 
-*   **List all products (no filters):**
-    ```bash
-    curl http://localhost:5000/api/products
-    ```
+---
 
-*   **Search for products by keyword (e.g., "syringe"):**
-    ```bash
-    curl "http://localhost:5000/api/products?q=syringe"
-    ```
+## Default Admin Credentials
 
-*   **Filter products by minimum price (e.g., products with price >= 10):**
-    ```bash
-    curl "http://localhost:5000/api/products?min_price=10"
-    ```
+| Field    | Value              |
+|----------|--------------------|
+| Email    | admin@example.com  |
+| Password | admin123           |
 
-*   **Filter products by maximum price (e.g., products with price <= 20):**
-    ```bash
-    curl "http://localhost:5000/api/products?max_price=20"
-    ```
+> Change these via environment variables for production.
 
-*   **Combine filters (e.g., products with "syringe" in the title, price between 5 and 15):**
-    ```bash
-    curl "http://localhost:5000/api/products?q=syringe&min_price=5&max_price=15"
-    ```
+---
+
+## Database Tables
+
+### suppliers
+| Column           | Type         | Notes            |
+|------------------|-------------|------------------|
+| id               | Integer (PK) | Auto-increment   |
+| company_name     | String(255)  | Required         |
+| email            | String(255)  | Unique, required |
+| license_url      | String(512)  | Nullable         |
+| verified         | Boolean      | Default: false   |
+| rejection_reason | String(512)  | Nullable         |
+| created_at       | DateTime     | Auto-set         |
+
+### products
+| Column      | Type          | Notes                   |
+|-------------|--------------|-------------------------|
+| id          | Integer (PK)  | Auto-increment          |
+| supplier_id | Integer (FK)  | References suppliers.id |
+| title       | String(255)   | Required                |
+| description | Text          | Nullable                |
+| price       | Numeric(10,2) | Required                |
+| stock       | Integer       | Default: 0              |
+| image_url   | String(512)   | Nullable                |
+| category    | String(100)   | Nullable                |
+| created_at  | DateTime      | Auto-set                |
+
+---
 
 ## Notes
-- Use CMD instructions if you prefer Command Prompt; PowerShell commands are provided as alternates.
-- In CMD, prefer forward slashes for file paths in curl (e.g., `C:/path/to/file.pdf`).
-- If `python` isn’t recognized, try `py`.
-- If dependency installation fails, run `python -m pip install --upgrade pip` and retry.
-- Keep `.env` and `.venv/` out of version control (add to `.gitignore`).
+- License files are saved to `uploads/licenses/`
+- Only verified suppliers can add products
+- Products from unverified suppliers are hidden from the marketplace
+- The mock email notification prints to the server console on approval
+- Product categories: Surgical Supplies, Diagnostic Equipment, PPE, Pharmaceuticals, Laboratory Supplies, Medical Devices, Consumables, Other

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — MedSupply Market</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ===== Navbar ===== -->
+  <nav class="navbar">
+    <div class="container nav-content">
+      <a href="/" class="logo"><span class="logo-icon">&#9877;</span> MedSupply Market</a>
+      <div class="nav-links">
+        <a href="/">Marketplace</a>
+        <a href="/supplier">Supplier Portal</a>
+        <a href="/admin" class="active">Admin Panel</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-content">
+    <div class="container">
+
+      <!-- ==================== LOGIN ==================== -->
+      <div id="loginSection">
+        <div class="login-box">
+          <div class="panel">
+            <h2 class="panel-title" style="border:none;padding:0;margin-bottom:4px;">Admin Login</h2>
+            <p style="color:var(--text-light);font-size:.9rem;margin-bottom:20px;">
+              Chief Medical Officer (CMO) access only.
+            </p>
+            <form onsubmit="adminLogin(event)">
+              <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="adminEmail" required placeholder="admin@example.com">
+              </div>
+              <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="adminPassword" required placeholder="Enter password">
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== ADMIN DASHBOARD ==================== -->
+      <div id="adminDashboard" class="hidden">
+
+        <div class="flex justify-between items-center mb-4" style="flex-wrap:wrap;gap:12px;">
+          <h1 style="font-size:1.5rem;color:var(--text-dark)">Admin Dashboard</h1>
+          <button class="btn btn-outline btn-sm" onclick="adminLogout()">Sign Out</button>
+        </div>
+
+        <!-- Stats bar -->
+        <div id="statsBar" class="flex gap-4 mb-4" style="flex-wrap:wrap;"></div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+          <button class="tab active" onclick="switchAdminTab('pending')">Pending Approval</button>
+          <button class="tab" onclick="switchAdminTab('all')">All Suppliers</button>
+        </div>
+
+        <!-- Pending Suppliers -->
+        <div id="pendingTab">
+          <div id="pendingList" class="supplier-list">
+            <div class="empty-state"><div class="icon">&#9203;</div><p>Loading&hellip;</p></div>
+          </div>
+        </div>
+
+        <!-- All Suppliers -->
+        <div id="allTab" class="hidden">
+          <div id="allList" class="supplier-list">
+            <div class="empty-state"><div class="icon">&#9203;</div><p>Loading&hellip;</p></div>
+          </div>
+        </div>
+
+      </div><!-- /adminDashboard -->
+    </div>
+  </main>
+
+  <!-- Reject modal -->
+  <div class="modal-overlay" id="rejectModal">
+    <div class="modal">
+      <h3 class="modal-title">Reject Supplier</h3>
+      <p style="font-size:.9rem;color:var(--text-light);margin-bottom:12px;" id="rejectModalText"></p>
+      <div class="form-group">
+        <label>Rejection Reason *</label>
+        <textarea id="rejectReason" placeholder="Explain why the license is rejected..." rows="3"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline btn-sm" onclick="closeRejectModal()">Cancel</button>
+        <button class="btn btn-danger btn-sm" onclick="confirmReject()">Reject Supplier</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2026 MedSupply Market &mdash; Supplier Marketplace &amp; License Verification System</p>
+    </div>
+  </footer>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    /* ============================================================
+       Admin Panel — JavaScript
+       ============================================================ */
+
+    let adminToken = null;
+    let rejectSupplierId = null;
+
+    /* ---------- Helpers ---------- */
+    function escapeHtml(s) {
+      if (!s) return '';
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toastContainer');
+      const t = document.createElement('div');
+      t.className = 'toast toast-' + type;
+      t.textContent = msg;
+      c.appendChild(t);
+      setTimeout(() => t.remove(), 4000);
+    }
+
+    function authHeaders() {
+      return {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + adminToken
+      };
+    }
+
+    /* ---------- Login ---------- */
+    async function adminLogin(e) {
+      e.preventDefault();
+      const email    = document.getElementById('adminEmail').value.trim();
+      const password = document.getElementById('adminPassword').value;
+
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Login failed', 'error'); return; }
+
+        adminToken = data.access_token;
+        localStorage.setItem('admin_token', adminToken);
+        showToast('Welcome, Admin!', 'success');
+        showDashboard();
+      } catch (err) {
+        showToast('Network error. Is the server running?', 'error');
+      }
+    }
+
+    function adminLogout() {
+      adminToken = null;
+      localStorage.removeItem('admin_token');
+      document.getElementById('loginSection').classList.remove('hidden');
+      document.getElementById('adminDashboard').classList.add('hidden');
+    }
+
+    function showDashboard() {
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('adminDashboard').classList.remove('hidden');
+      loadPendingSuppliers();
+      loadAllSuppliers();
+    }
+
+    /* ---------- Tabs ---------- */
+    function switchAdminTab(tab) {
+      document.getElementById('pendingTab').classList.toggle('hidden', tab !== 'pending');
+      document.getElementById('allTab').classList.toggle('hidden', tab !== 'all');
+      document.querySelectorAll('.tabs .tab').forEach((el, i) => {
+        el.classList.toggle('active', (tab === 'pending' && i === 0) || (tab === 'all' && i === 1));
+      });
+      if (tab === 'pending') loadPendingSuppliers();
+      if (tab === 'all') loadAllSuppliers();
+    }
+
+    /* ---------- Load Pending Suppliers ---------- */
+    async function loadPendingSuppliers() {
+      const container = document.getElementById('pendingList');
+      container.innerHTML = '<div class="empty-state"><div class="icon">&#9203;</div><p>Loading&hellip;</p></div>';
+
+      try {
+        const res = await fetch('/api/admin/suppliers/pending', { headers: authHeaders() });
+        if (res.status === 401 || res.status === 422) { adminLogout(); showToast('Session expired', 'error'); return; }
+        const suppliers = await res.json();
+
+        if (suppliers.length === 0) {
+          container.innerHTML = '<div class="empty-state"><div class="icon">&#9989;</div><p>No pending suppliers. All caught up!</p></div>';
+          updateStats(0, null);
+          return;
+        }
+
+        updateStats(suppliers.length, null);
+
+        container.innerHTML = suppliers.map(s => `
+          <div class="card supplier-card">
+            <div class="supplier-info">
+              <h3>${escapeHtml(s.company_name)}</h3>
+              <p>${escapeHtml(s.email)} &bull; ID: ${s.id}</p>
+              ${s.license_url ? `<p style="margin-top:4px"><a href="${escapeHtml(s.license_url)}" target="_blank">&#128196; View License</a></p>` : '<p style="margin-top:4px;color:var(--danger)">No license uploaded</p>'}
+            </div>
+            <div class="supplier-actions">
+              <button class="btn btn-accent btn-sm" onclick="approveSupplier(${s.id})">&#10003; Approve</button>
+              <button class="btn btn-danger btn-sm" onclick="openRejectModal(${s.id}, '${escapeHtml(s.company_name)}')">&#10007; Reject</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        container.innerHTML = '<div class="empty-state"><p>Failed to load suppliers.</p></div>';
+      }
+    }
+
+    /* ---------- Load All Suppliers ---------- */
+    async function loadAllSuppliers() {
+      const container = document.getElementById('allList');
+      container.innerHTML = '<div class="empty-state"><div class="icon">&#9203;</div><p>Loading&hellip;</p></div>';
+
+      try {
+        const res = await fetch('/api/admin/suppliers', { headers: authHeaders() });
+        if (res.status === 401 || res.status === 422) { adminLogout(); showToast('Session expired', 'error'); return; }
+        const suppliers = await res.json();
+
+        if (suppliers.length === 0) {
+          container.innerHTML = '<div class="empty-state"><div class="icon">&#128100;</div><p>No suppliers registered yet.</p></div>';
+          return;
+        }
+
+        const totalVerified = suppliers.filter(s => s.verified).length;
+        updateStats(null, { total: suppliers.length, verified: totalVerified });
+
+        container.innerHTML = `
+          <table class="data-table">
+            <thead>
+              <tr><th>Company</th><th>Email</th><th>License</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              ${suppliers.map(s => {
+                let badge;
+                if (s.verified) badge = '<span class="badge badge-success">Verified</span>';
+                else if (s.rejection_reason) badge = '<span class="badge badge-danger">Rejected</span>';
+                else if (s.license_url) badge = '<span class="badge badge-warning">Pending</span>';
+                else badge = '<span class="badge badge-info">No License</span>';
+
+                return `<tr>
+                  <td><strong>${escapeHtml(s.company_name)}</strong></td>
+                  <td>${escapeHtml(s.email)}</td>
+                  <td>${s.license_url ? `<a href="${escapeHtml(s.license_url)}" target="_blank">View</a>` : '—'}</td>
+                  <td>${badge}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (err) {
+        container.innerHTML = '<div class="empty-state"><p>Failed to load suppliers.</p></div>';
+      }
+    }
+
+    /* ---------- Stats bar ---------- */
+    function updateStats(pendingCount, allData) {
+      const bar = document.getElementById('statsBar');
+      let html = '';
+
+      if (pendingCount !== null) {
+        html += `<div class="panel" style="flex:1;min-width:160px;text-align:center;padding:16px;">
+          <div style="font-size:2rem;font-weight:700;color:var(--warning)">${pendingCount}</div>
+          <div style="font-size:.85rem;color:var(--text-light)">Pending Approval</div>
+        </div>`;
+      }
+      if (allData) {
+        html += `<div class="panel" style="flex:1;min-width:160px;text-align:center;padding:16px;">
+          <div style="font-size:2rem;font-weight:700;color:var(--primary)">${allData.total}</div>
+          <div style="font-size:.85rem;color:var(--text-light)">Total Suppliers</div>
+        </div>`;
+        html += `<div class="panel" style="flex:1;min-width:160px;text-align:center;padding:16px;">
+          <div style="font-size:2rem;font-weight:700;color:var(--accent)">${allData.verified}</div>
+          <div style="font-size:.85rem;color:var(--text-light)">Verified</div>
+        </div>`;
+      }
+
+      if (html) bar.innerHTML = html;
+    }
+
+    /* ---------- Approve ---------- */
+    async function approveSupplier(id) {
+      try {
+        const res = await fetch(`/api/admin/suppliers/${id}/approve`, {
+          method: 'POST', headers: authHeaders()
+        });
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Approval failed', 'error'); return; }
+
+        showToast('Supplier approved! Mock email notification sent.', 'success');
+        loadPendingSuppliers();
+        loadAllSuppliers();
+      } catch (err) {
+        showToast('Network error', 'error');
+      }
+    }
+
+    /* ---------- Reject modal ---------- */
+    function openRejectModal(id, name) {
+      rejectSupplierId = id;
+      document.getElementById('rejectModalText').textContent = `Rejecting supplier: ${name}`;
+      document.getElementById('rejectReason').value = '';
+      document.getElementById('rejectModal').classList.add('active');
+    }
+
+    function closeRejectModal() {
+      rejectSupplierId = null;
+      document.getElementById('rejectModal').classList.remove('active');
+    }
+
+    async function confirmReject() {
+      const reason = document.getElementById('rejectReason').value.trim();
+      if (!reason) { showToast('Please provide a rejection reason', 'error'); return; }
+      if (!rejectSupplierId) return;
+
+      try {
+        const res = await fetch(`/api/admin/suppliers/${rejectSupplierId}/reject`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ reason })
+        });
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Rejection failed', 'error'); return; }
+
+        showToast('Supplier rejected.', 'success');
+        closeRejectModal();
+        loadPendingSuppliers();
+        loadAllSuppliers();
+      } catch (err) {
+        showToast('Network error', 'error');
+      }
+    }
+
+    /* ---------- Init ---------- */
+    (function init() {
+      const saved = localStorage.getItem('admin_token');
+      if (saved) {
+        adminToken = saved;
+        showDashboard();
+      }
+    })();
+  </script>
+</body>
+</html>

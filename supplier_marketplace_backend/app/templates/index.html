@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MedSupply Market — Medical Supplies Marketplace</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ===== Navbar ===== -->
+  <nav class="navbar">
+    <div class="container nav-content">
+      <a href="/" class="logo">
+        <span class="logo-icon">&#9877;</span> MedSupply Market
+      </a>
+      <div class="nav-links">
+        <a href="/" class="active">Marketplace</a>
+        <a href="/supplier">Supplier Portal</a>
+        <a href="/admin">Admin Panel</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ===== Main ===== -->
+  <main>
+    <div class="container">
+
+      <!-- Hero -->
+      <section class="hero">
+        <h1>Medical Supplies Marketplace</h1>
+        <p>Browse verified medical consumables from trusted, licensed suppliers</p>
+      </section>
+
+      <!-- Filters -->
+      <section class="filters-bar">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="&#128269; Search products..."
+                 onkeydown="if(event.key==='Enter')loadProducts()">
+        </div>
+        <select id="categoryFilter" onchange="loadProducts()">
+          <option value="">All Categories</option>
+          <option value="Surgical Supplies">Surgical Supplies</option>
+          <option value="Diagnostic Equipment">Diagnostic Equipment</option>
+          <option value="Personal Protective Equipment">PPE</option>
+          <option value="Pharmaceuticals">Pharmaceuticals</option>
+          <option value="Laboratory Supplies">Laboratory Supplies</option>
+          <option value="Medical Devices">Medical Devices</option>
+          <option value="Consumables">Consumables</option>
+          <option value="Other">Other</option>
+        </select>
+        <div class="price-range">
+          <input type="number" id="minPrice" placeholder="Min KES" min="0" step="0.01">
+          <span>&mdash;</span>
+          <input type="number" id="maxPrice" placeholder="Max KES" min="0" step="0.01">
+        </div>
+        <button class="btn btn-primary" onclick="loadProducts()">Search</button>
+      </section>
+
+      <!-- Products grid -->
+      <section id="productsGrid" class="products-grid">
+        <div class="empty-state" style="grid-column:1/-1">
+          <div class="icon">&#127973;</div>
+          <p>Loading products&hellip;</p>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ===== Footer ===== -->
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2026 MedSupply Market &mdash; Supplier Marketplace &amp; License Verification System</p>
+    </div>
+  </footer>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    /* ---------- helpers ---------- */
+    function escapeHtml(str) {
+      if (!str) return '';
+      const d = document.createElement('div');
+      d.textContent = str;
+      return d.innerHTML;
+    }
+
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toastContainer');
+      const t = document.createElement('div');
+      t.className = 'toast toast-' + type;
+      t.textContent = msg;
+      c.appendChild(t);
+      setTimeout(() => t.remove(), 4000);
+    }
+
+    /* ---------- load products ---------- */
+    async function loadProducts() {
+      const q        = document.getElementById('searchInput').value.trim();
+      const category = document.getElementById('categoryFilter').value;
+      const minPrice = document.getElementById('minPrice').value;
+      const maxPrice = document.getElementById('maxPrice').value;
+
+      const params = new URLSearchParams();
+      if (q)        params.set('q', q);
+      if (category) params.set('category', category);
+      if (minPrice) params.set('min_price', minPrice);
+      if (maxPrice) params.set('max_price', maxPrice);
+
+      const grid = document.getElementById('productsGrid');
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="icon">&#9203;</div><p>Loading&hellip;</p></div>';
+
+      try {
+        const res = await fetch('/api/products?' + params);
+        if (!res.ok) throw new Error('Server error');
+        const products = await res.json();
+
+        if (products.length === 0) {
+          grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="icon">&#128230;</div><p>No products found. Try adjusting your filters.</p></div>';
+          return;
+        }
+
+        grid.innerHTML = products.map(p => `
+          <div class="card product-card">
+            <div class="product-image">
+              ${p.image_url
+                ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.title)}"
+                     onerror="this.parentElement.innerHTML='<div class=\\'placeholder\\'>&#127973;</div>'">`
+                : '<div class="placeholder">&#127973;</div>'}
+            </div>
+            <div class="product-body">
+              ${p.category ? `<span class="product-category">${escapeHtml(p.category)}</span>` : ''}
+              <h3 class="product-title">${escapeHtml(p.title)}</h3>
+              <p class="product-desc">${escapeHtml(p.description || 'No description available')}</p>
+              <div class="product-footer">
+                <span class="product-price">KES ${Number(p.price).toFixed(2)}</span>
+                <span class="product-stock">${p.stock > 0 ? p.stock + ' in stock' : 'Out of stock'}</span>
+              </div>
+              <p class="product-supplier">by ${escapeHtml(p.supplier.company_name)} &check;</p>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="icon">&#9888;&#65039;</div><p>Failed to load products. Make sure the server is running.</p></div>';
+      }
+    }
+
+    /* ---------- init ---------- */
+    loadProducts();
+  </script>
+</body>
+</html>

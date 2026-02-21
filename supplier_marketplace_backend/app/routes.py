@@ -88,7 +88,7 @@ def upload_license(supplier_id: int):
         save_path = os.path.join(current_app.config["UPLOAD_FOLDER"], unique_name)
         os.makedirs(os.path.dirname(save_path), exist_ok=True)
         file.save(save_path)
-        supplier.license_url = save_path.replace("\\", "/")  # normalize path
+        supplier.license_url = f"/uploads/licenses/{unique_name}"  # web-accessible URL
     else:
         data = request.get_json(silent=True) or {}
         license_url = data.get("license_url")
@@ -189,6 +189,7 @@ def add_product(supplier_id: int):
     price = data.get("price")
     stock = data.get("stock", 0)
     image_url = data.get("image_url")
+    category = data.get("category")
 
     if not title or price is None:
         return jsonify({"error": "title and price are required"}), 400
@@ -211,6 +212,7 @@ def add_product(supplier_id: int):
         price=price_val,
         stock=stock_val,
         image_url=image_url,
+        category=category,
     )
     db.session.add(product)
     db.session.commit()
@@ -223,6 +225,7 @@ def add_product(supplier_id: int):
         "price": float(product.price),
         "stock": product.stock,
         "image_url": product.image_url,
+        "category": product.category,
     }), 201
 
 
@@ -230,6 +233,7 @@ def add_product(supplier_id: int):
 def list_products():
     # Optional filters (bonus)
     q = request.args.get("q")
+    category = request.args.get("category")
     min_price = request.args.get("min_price")
     max_price = request.args.get("max_price")
 
@@ -238,6 +242,9 @@ def list_products():
     if q:
         like = f"%{q}%"
         query = query.filter(Product.title.ilike(like))
+
+    if category:
+        query = query.filter(Product.category == category)
 
     def to_decimal(val):
         try:
@@ -264,6 +271,7 @@ def list_products():
             "price": float(p.price),
             "stock": p.stock,
             "image_url": p.image_url,
+            "category": p.category,
             "supplier": {
                 "id": p.supplier.id,
                 "company_name": p.supplier.company_name,
@@ -288,3 +296,72 @@ def get_supplier(supplier_id: int):
         "license_url": supplier.license_url,
         "rejection_reason": supplier.rejection_reason,
     }), 200
+
+
+# --- Supplier login (lookup by email) ---
+@api_bp.post("/suppliers/login")
+def supplier_login():
+    data = request.get_json(silent=True) or {}
+    email = data.get("email")
+    if not email:
+        return jsonify({"error": "email is required"}), 400
+
+    supplier = Supplier.query.filter_by(email=email).first()
+    if not supplier:
+        return jsonify({"error": "Supplier not found"}), 404
+
+    return jsonify({
+        "id": supplier.id,
+        "company_name": supplier.company_name,
+        "email": supplier.email,
+        "verified": supplier.verified,
+        "license_url": supplier.license_url,
+        "rejection_reason": supplier.rejection_reason,
+    }), 200
+
+
+# --- Supplier's own products ---
+@api_bp.get("/suppliers/<int:supplier_id>/products")
+def get_supplier_products(supplier_id: int):
+    supplier = Supplier.query.get(supplier_id)
+    if not supplier:
+        return jsonify({"error": "Supplier not found"}), 404
+
+    products = Product.query.filter_by(supplier_id=supplier_id).order_by(
+        Product.created_at.desc()
+    ).all()
+
+    def serialize(p: Product):
+        return {
+            "id": p.id,
+            "title": p.title,
+            "description": p.description,
+            "price": float(p.price),
+            "stock": p.stock,
+            "image_url": p.image_url,
+            "category": p.category,
+        }
+
+    return jsonify([serialize(p) for p in products]), 200
+
+
+# --- Admin: list all suppliers ---
+@api_bp.get("/admin/suppliers")
+@jwt_required()
+def list_all_suppliers():
+    if not require_admin():
+        return jsonify({"error": "Admin privileges required"}), 403
+
+    suppliers = Supplier.query.order_by(Supplier.created_at.desc()).all()
+
+    def serialize(s: Supplier):
+        return {
+            "id": s.id,
+            "company_name": s.company_name,
+            "email": s.email,
+            "license_url": s.license_url,
+            "verified": s.verified,
+            "rejection_reason": s.rejection_reason,
+        }
+
+    return jsonify([serialize(s) for s in suppliers]), 200

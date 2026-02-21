@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Supplier Portal — MedSupply Market</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ===== Navbar ===== -->
+  <nav class="navbar">
+    <div class="container nav-content">
+      <a href="/" class="logo"><span class="logo-icon">&#9877;</span> MedSupply Market</a>
+      <div class="nav-links">
+        <a href="/">Marketplace</a>
+        <a href="/supplier" class="active">Supplier Portal</a>
+        <a href="/admin">Admin Panel</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="page-content">
+    <div class="container">
+
+      <!-- ==================== AUTH SECTION ==================== -->
+      <div id="authSection">
+        <div class="auth-wrapper">
+          <div class="panel">
+            <h2 class="panel-title" style="border:none;padding:0;margin-bottom:8px;">Supplier Portal</h2>
+            <p style="color:var(--text-light);font-size:.9rem;margin-bottom:20px;">
+              Register or sign in to manage your products and licenses.
+            </p>
+
+            <div class="tabs">
+              <button class="tab active" onclick="showTab('register')">Register</button>
+              <button class="tab" onclick="showTab('login')">Sign In</button>
+            </div>
+
+            <!-- Register -->
+            <div id="registerTab">
+              <form onsubmit="registerSupplier(event)">
+                <div class="form-group">
+                  <label>Company Name</label>
+                  <input type="text" id="regCompany" required placeholder="e.g. MedTech Supplies Ltd.">
+                </div>
+                <div class="form-group">
+                  <label>Email</label>
+                  <input type="email" id="regEmail" required placeholder="company@example.com">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+              </form>
+            </div>
+
+            <!-- Login -->
+            <div id="loginTab" class="hidden">
+              <form onsubmit="loginSupplier(event)">
+                <div class="form-group">
+                  <label>Email</label>
+                  <input type="email" id="loginEmail" required placeholder="company@example.com">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== DASHBOARD SECTION ==================== -->
+      <div id="dashboardSection" class="hidden">
+
+        <!-- Header -->
+        <div class="flex justify-between items-center mb-4" style="flex-wrap:wrap;gap:12px;">
+          <h1 style="font-size:1.5rem;color:var(--text-dark)">Supplier Dashboard</h1>
+          <button class="btn btn-outline btn-sm" onclick="logoutSupplier()">Sign Out</button>
+        </div>
+
+        <!-- Supplier Info Banner -->
+        <div id="supplierInfo" class="panel mb-4"></div>
+
+        <div class="dashboard-grid">
+
+          <!-- ===== LEFT COLUMN: Forms ===== -->
+          <div>
+            <!-- License Upload -->
+            <div class="panel mb-4">
+              <h3 class="panel-title">Upload License</h3>
+              <p style="margin-bottom:12px;color:var(--text-light);font-size:.85rem;">
+                Upload your medical business license for admin verification.
+                Accepted: PDF, PNG, JPG.
+              </p>
+              <form onsubmit="uploadLicense(event)">
+                <div class="form-group">
+                  <label>License File</label>
+                  <input type="file" id="licenseFile" accept=".pdf,.png,.jpg,.jpeg">
+                </div>
+                <div class="form-group">
+                  <label>Or provide a URL</label>
+                  <input type="url" id="licenseUrl" placeholder="https://example.com/license.pdf">
+                </div>
+                <button type="submit" class="btn btn-primary">Upload License</button>
+              </form>
+            </div>
+
+            <!-- Add Product (only for verified suppliers) -->
+            <div id="addProductPanel" class="panel hidden">
+              <h3 class="panel-title">Add New Product</h3>
+              <form onsubmit="addProduct(event)">
+                <div class="form-group">
+                  <label>Product Title *</label>
+                  <input type="text" id="prodTitle" required placeholder="e.g. Sterile Surgical Gloves">
+                </div>
+                <div class="form-group">
+                  <label>Description</label>
+                  <textarea id="prodDesc" placeholder="Describe the product..."></textarea>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Price (KES) *</label>
+                    <input type="number" id="prodPrice" step="0.01" min="0" required placeholder="0.00">
+                  </div>
+                  <div class="form-group">
+                    <label>Stock Quantity</label>
+                    <input type="number" id="prodStock" value="0" min="0">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Category</label>
+                  <select id="prodCategory">
+                    <option value="">Select a category</option>
+                    <option value="Surgical Supplies">Surgical Supplies</option>
+                    <option value="Diagnostic Equipment">Diagnostic Equipment</option>
+                    <option value="Personal Protective Equipment">PPE</option>
+                    <option value="Pharmaceuticals">Pharmaceuticals</option>
+                    <option value="Laboratory Supplies">Laboratory Supplies</option>
+                    <option value="Medical Devices">Medical Devices</option>
+                    <option value="Consumables">Consumables</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Image URL</label>
+                  <input type="url" id="prodImage" placeholder="https://example.com/product.jpg">
+                </div>
+                <button type="submit" class="btn btn-accent">Add Product</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- ===== RIGHT COLUMN: Product List ===== -->
+          <div>
+            <div class="panel">
+              <h3 class="panel-title">Your Products</h3>
+              <div id="supplierProducts">
+                <div class="empty-state">
+                  <div class="icon">&#128230;</div>
+                  <p>No products yet.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /dashboard-grid -->
+      </div><!-- /dashboardSection -->
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>&copy; 2026 MedSupply Market &mdash; Supplier Marketplace &amp; License Verification System</p>
+    </div>
+  </footer>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    /* ============================================================
+       Supplier Portal — JavaScript
+       ============================================================ */
+
+    let currentSupplier = null;
+
+    /* ---------- Helpers ---------- */
+    function escapeHtml(s) {
+      if (!s) return '';
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toastContainer');
+      const t = document.createElement('div');
+      t.className = 'toast toast-' + type;
+      t.textContent = msg;
+      c.appendChild(t);
+      setTimeout(() => t.remove(), 4000);
+    }
+
+    /* ---------- Tabs ---------- */
+    function showTab(tab) {
+      document.getElementById('registerTab').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('loginTab').classList.toggle('hidden', tab !== 'login');
+      document.querySelectorAll('.tabs .tab').forEach((el, i) => {
+        el.classList.toggle('active', (tab === 'register' && i === 0) || (tab === 'login' && i === 1));
+      });
+    }
+
+    /* ---------- Register ---------- */
+    async function registerSupplier(e) {
+      e.preventDefault();
+      const company_name = document.getElementById('regCompany').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+
+      try {
+        const res = await fetch('/api/suppliers/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ company_name, email })
+        });
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Registration failed', 'error'); return; }
+
+        localStorage.setItem('supplier_id', data.id);
+        showToast('Registration successful!', 'success');
+        await loadDashboard(data.id);
+      } catch (err) {
+        showToast('Network error. Is the server running?', 'error');
+      }
+    }
+
+    /* ---------- Login ---------- */
+    async function loginSupplier(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+
+      try {
+        const res = await fetch('/api/suppliers/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Supplier not found', 'error'); return; }
+
+        localStorage.setItem('supplier_id', data.id);
+        showToast('Welcome back, ' + data.company_name + '!', 'success');
+        await loadDashboard(data.id);
+      } catch (err) {
+        showToast('Network error. Is the server running?', 'error');
+      }
+    }
+
+    /* ---------- Logout ---------- */
+    function logoutSupplier() {
+      localStorage.removeItem('supplier_id');
+      currentSupplier = null;
+      document.getElementById('authSection').classList.remove('hidden');
+      document.getElementById('dashboardSection').classList.add('hidden');
+    }
+
+    /* ---------- Load Dashboard ---------- */
+    async function loadDashboard(supplierId) {
+      try {
+        const res = await fetch('/api/suppliers/' + supplierId);
+        if (!res.ok) { logoutSupplier(); showToast('Supplier not found', 'error'); return; }
+        currentSupplier = await res.json();
+      } catch (err) {
+        showToast('Network error', 'error'); return;
+      }
+
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('dashboardSection').classList.remove('hidden');
+
+      renderSupplierInfo();
+      loadSupplierProducts();
+    }
+
+    /* ---------- Render Supplier Info ---------- */
+    function renderSupplierInfo() {
+      const s = currentSupplier;
+      let statusBadge, statusMsg;
+
+      if (s.verified) {
+        statusBadge = '<span class="badge badge-success">Verified</span>';
+        statusMsg = '<div class="info-box success mt-2">Your license has been approved. You can add products.</div>';
+      } else if (s.rejection_reason) {
+        statusBadge = '<span class="badge badge-danger">Rejected</span>';
+        statusMsg = `<div class="info-box danger mt-2"><strong>Rejected:</strong> ${escapeHtml(s.rejection_reason)}<br>Please upload a new license.</div>`;
+      } else if (s.license_url) {
+        statusBadge = '<span class="badge badge-warning">Pending Review</span>';
+        statusMsg = '<div class="info-box warning mt-2">Your license is under review. Please wait for admin approval.</div>';
+      } else {
+        statusBadge = '<span class="badge badge-info">No License</span>';
+        statusMsg = '<div class="info-box info mt-2">Please upload your business license to get verified.</div>';
+      }
+
+      document.getElementById('supplierInfo').innerHTML = `
+        <div class="flex justify-between items-center" style="flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 style="font-size:1.2rem;color:var(--text-dark);margin-bottom:4px;">
+              ${escapeHtml(s.company_name)} ${statusBadge}
+            </h2>
+            <p style="font-size:.85rem;color:var(--text-light);">${escapeHtml(s.email)} &bull; ID: ${s.id}</p>
+          </div>
+          ${s.license_url ? `<a href="${escapeHtml(s.license_url)}" target="_blank" class="btn btn-outline btn-sm">View License</a>` : ''}
+        </div>
+        ${statusMsg}
+      `;
+
+      // Show/hide add-product panel
+      document.getElementById('addProductPanel').classList.toggle('hidden', !s.verified);
+    }
+
+    /* ---------- Upload License ---------- */
+    async function uploadLicense(e) {
+      e.preventDefault();
+      if (!currentSupplier) return;
+
+      const fileInput = document.getElementById('licenseFile');
+      const urlInput  = document.getElementById('licenseUrl');
+
+      let res;
+      try {
+        if (fileInput.files.length > 0) {
+          const fd = new FormData();
+          fd.append('license', fileInput.files[0]);
+          res = await fetch(`/api/suppliers/${currentSupplier.id}/upload_license`, { method: 'POST', body: fd });
+        } else if (urlInput.value.trim()) {
+          res = await fetch(`/api/suppliers/${currentSupplier.id}/upload_license`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ license_url: urlInput.value.trim() })
+          });
+        } else {
+          showToast('Please select a file or enter a URL', 'error');
+          return;
+        }
+
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Upload failed', 'error'); return; }
+
+        showToast('License uploaded! Awaiting admin review.', 'success');
+        fileInput.value = '';
+        urlInput.value = '';
+        await loadDashboard(currentSupplier.id);
+      } catch (err) {
+        showToast('Network error', 'error');
+      }
+    }
+
+    /* ---------- Add Product ---------- */
+    async function addProduct(e) {
+      e.preventDefault();
+      if (!currentSupplier) return;
+
+      const payload = {
+        title:       document.getElementById('prodTitle').value.trim(),
+        description: document.getElementById('prodDesc').value.trim(),
+        price:       parseFloat(document.getElementById('prodPrice').value),
+        stock:       parseInt(document.getElementById('prodStock').value) || 0,
+        category:    document.getElementById('prodCategory').value,
+        image_url:   document.getElementById('prodImage').value.trim() || null
+      };
+
+      try {
+        const res = await fetch(`/api/suppliers/${currentSupplier.id}/products`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) { showToast(data.error || 'Failed to add product', 'error'); return; }
+
+        showToast('Product added successfully!', 'success');
+        document.getElementById('prodTitle').value = '';
+        document.getElementById('prodDesc').value = '';
+        document.getElementById('prodPrice').value = '';
+        document.getElementById('prodStock').value = '0';
+        document.getElementById('prodCategory').value = '';
+        document.getElementById('prodImage').value = '';
+        loadSupplierProducts();
+      } catch (err) {
+        showToast('Network error', 'error');
+      }
+    }
+
+    /* ---------- Load Supplier Products ---------- */
+    async function loadSupplierProducts() {
+      if (!currentSupplier) return;
+
+      const container = document.getElementById('supplierProducts');
+      try {
+        const res = await fetch(`/api/suppliers/${currentSupplier.id}/products`);
+        const products = await res.json();
+
+        if (products.length === 0) {
+          container.innerHTML = '<div class="empty-state"><div class="icon">&#128230;</div><p>No products yet. Add your first product above.</p></div>';
+          return;
+        }
+
+        container.innerHTML = `
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${products.map(p => `
+                <tr>
+                  <td>
+                    <strong>${escapeHtml(p.title)}</strong>
+                    ${p.description ? `<br><small style="color:var(--text-light)">${escapeHtml(p.description).substring(0, 60)}${p.description.length > 60 ? '...' : ''}</small>` : ''}
+                  </td>
+                  <td>${p.category ? `<span class="badge badge-info">${escapeHtml(p.category)}</span>` : '—'}</td>
+                  <td style="font-weight:600;color:var(--accent)">KES ${Number(p.price).toFixed(2)}</td>
+                  <td>${p.stock}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (err) {
+        container.innerHTML = '<div class="empty-state"><p>Failed to load products.</p></div>';
+      }
+    }
+
+    /* ---------- Init: check for existing session ---------- */
+    (function init() {
+      const savedId = localStorage.getItem('supplier_id');
+      if (savedId) {
+        loadDashboard(parseInt(savedId));
+      }
+    })();
+  </script>
+</body>
+</html>

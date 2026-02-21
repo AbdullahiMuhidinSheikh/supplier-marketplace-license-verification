@@ -11,10 +11,11 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "change-me")
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "DATABASE_URL",
-        "postgresql+psycopg://sm_user:sm_password@localhost:5432/supplier_marketplace",
+        "postgresql+psycopg://sm_user:sm_password@localhost:5433/supplier_marketplace",
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", os.path.join(BASE_DIR, "uploads", "licenses"))
+    _raw_upload = os.getenv("UPLOAD_FOLDER", os.path.join("uploads", "licenses"))
+    UPLOAD_FOLDER = _raw_upload if os.path.isabs(_raw_upload) else os.path.join(BASE_DIR, _raw_upload)
     MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", "16777216"))  # 16MB
 
     # JWT & Admin

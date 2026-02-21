@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Environment
+.env
+*.env
+
+# Uploads (user-generated content)
+supplier_marketplace_backend/uploads/licenses/*
+!supplier_marketplace_backend/uploads/licenses/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+*.pdf
+
+# Embedded repos
+project-supplier-marketplace-and-license-verification-system/
